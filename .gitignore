@@ -1,0 +1,15 @@
+# 测试运行产生的归档目录
+ui-test-runs/
+test-runs/
+
+# 本机打包产物
+*.zip
+*.png
+*.jsonl
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
