@@ -191,12 +191,20 @@ switch ($Command.ToLower()) {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $target = Join-Path $parent ("{0}-{1}" -f $stamp, (Get-Slug $Case))
     New-Item -ItemType Directory -Force -Path $target | Out-Null
+    # 只有投屏通道才解析 adb；Web / 本地应用通道不应因为没有 adb 而无法建归档。
+    $adbPath = $null
+    $serials = $null
+    if ($Channel -eq '投屏') {
+      $adbPath = (Resolve-AdbPath)
+      $serials = ((Get-Devices) -join ',')
+    }
     $meta = [ordered]@{
       case = $Case; channel = $Channel; created = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-      adb = (Resolve-AdbPath); serial = ((Get-Devices) -join ',')
+      adb = $adbPath; serial = $serials
     }
     Write-Utf8NoBom (Join-Path $target 'meta.json') ($meta | ConvertTo-Json)
-    Write-Host $target
+    # 用 Write-Output 而非 Write-Host，这样调用方可以 $dir = & uitest.ps1 newrun ... 直接捕获路径。
+    Write-Output $target
   }
 
   'state' {
@@ -273,8 +281,15 @@ switch ($Command.ToLower()) {
   'step' {
     Ensure-Dir
     $dest = Join-Path $Dir ("{0}-step{1}.png" -f $Run, $Index)
+    if ($Channel -eq '本地应用') {
+      if (-not $Path) { throw '本地应用通道的 step 需要 -Path <截图 png>：用 computer-use screenshot 截图后，再用 step 归档为 N-stepi.png' }
+      if (-not (Test-Path $Path)) { throw "截图文件不存在: $Path" }
+      Copy-Item $Path $dest -Force
+      Write-Output $dest
+      break
+    }
     Save-Shot $dest
-    Write-Host $dest
+    Write-Output $dest
   }
 
   'home' { Invoke-Adb @('shell', 'input', 'keyevent', '3') | Out-Null; Write-Host 'HOME' }
@@ -317,7 +332,9 @@ switch ($Command.ToLower()) {
     $metaPath = Join-Path $Dir 'meta.json'
     $meta = if (Test-Path $metaPath) { Get-Content $metaPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
 
-    $runs = $recs | Group-Object { $_.run } | Sort-Object { [int]$_.Name }
+    # 单轮时 Group-Object 返回单个 GroupInfo（其 .Count 是组内条目数），必须先包成数组，
+    # 否则会把"步骤数"当成"轮数"，算出 1/5 = 20% 这种错误成功率。
+    $runs = @($recs | Group-Object { $_.run } | Sort-Object { [int]$_.Name })
     $totalRuns = $runs.Count
     $passedRuns = 0
     $sb = New-Object System.Text.StringBuilder

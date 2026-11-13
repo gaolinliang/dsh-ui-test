@@ -101,7 +101,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 |---|---|---|
 | 投屏（Android / scrcpy） | ✅ 已端到端验证 | adb：定位、点击、输入、滑动、退出、截图 |
 | Web 网页 | ⚠️ 实验性（TODO） | 走 DSH 内置 browser lane（CDP） |
-| 本地应用 | ⚠️ 实验性（TODO） | 需安装 `dsh-computer-use-win`；受 UIPI 限制 |
+| 本地应用 | ✅ 已端到端验证（2026-11-12） | 需安装 `dsh-computer-use-win`；UIA 定位 + 前台点击 + PrintWindow 截图留档；受 UIPI 限制 |
 
 ## 📂 目录结构
 
@@ -117,10 +117,39 @@ dsh-ui-test/
 │       ├── references/
 │       │   └── channels.md              # 三条通道的做法与回退
 │       └── scripts/
-│           └── uitest.ps1               # adb 原语封装
+│           └── uitest.ps1               # 原语封装（投屏 adb + 本地通道留档）
 ├── LICENSE
 └── README.md
 ```
+
+## 🔧 开发：修改后如何自动生效
+
+本仓库是**唯一来源**。开发机不要用 `install.ps1` 复制到技能目录，否则会变成过期副本。
+
+**首次（每台开发机一次）**：把仓库链接进 DSH 技能根
+
+```powershell
+# 只链接本仓库里的技能（推荐）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-link.ps1
+
+# 或把整个仓库的 skills/ 当作全局技能根（仓库新增技能会自动出现）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-link.ps1 -Mode Root
+```
+
+链接方向：`%DSH_HOME%\skills\ui-test-desktop  →  <repo>\skills\ui-test-desktop`
+
+**日常**：直接改仓库文件，不需要复制、不需要同步、不需要重启
+
+| 改什么 | 生效时机 |
+|---|---|
+| SKILL.md 正文、references、scripts | 下次加载技能时重新读取，立即生效 |
+| frontmatter（name/description）、新增/删除技能 | 技能根被监听，目录自动刷新（`-Mode Root` 最稳） |
+
+**为什么不用复制**：副本会随仓库演进过期；且 `install.ps1` 检测到技能根是链接时会拒绝复制，避免把文件写回仓库。
+
+**备选方案（需重启 DSH 一次）**：在 profile 的 `cordis.patch.yml` 里给 `skill-filesystem` 配 `customSkillDirs` 指向 `<repo>\skills`，适合不想在技能根建链接的环境。
+
+**发布给别人用**：用 `install.ps1` 复制安装（默认模式），对方技能目录里是独立副本，与仓库解耦。
 
 ## 🛠 常见问题
 
@@ -131,6 +160,9 @@ dsh-ui-test/
 | `uiautomator dump 失败` | 页面正在动画或为安全窗口；稍等重试，或改用截图 + 坐标 |
 | 点击无反应（投屏） | 优先 `find` 定位再点；确认坐标是设备像素 |
 | 本地窗口点击被拒（UIPI） | 目标以管理员运行；改普通权限，或提高 DSH 权限 |
+| 本地窗口点击无反应 | UWP/Chromium 内容会忽略后台点击：改 `dispatch:'foreground'` 重试一次 |
+| 应用启动失败 / 激活卡住 | 先关掉同名僵尸窗口（UIA 为空或无响应），再重新启动 |
+| 非投屏通道报找不到 adb | `newrun` 要带 `-Channel 本地应用`（或 `Web`），默认值是投屏 |
 | 输入串到上一个框 | 键盘顶起表单：输入后先收键盘，再用 TAB 切框 |
 | 应用被误关闭 | `BACK` 在键盘未弹出时会退出应用；先看 `state` 的 `imeShown` |
 
