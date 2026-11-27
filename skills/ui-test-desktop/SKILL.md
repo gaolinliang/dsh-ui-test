@@ -21,6 +21,7 @@ whenToUse: 用户要求对一个窗口/应用跑 UI 测试用例（含点击、�
 ## 1. 通道路由
 
 > **版本状态**：v0.1 已端到端验证：「投屏」通道、「本地应用」通道（2026-11-12，Windows 设置冒烟 ×1 轮）；
+> 「Electron/WebView2 桌面应用」做了 CDP vs 本地通道对照实验（2026-11-27，见 `references/web-vs-electron.md`）；
 > 「Web」为实验性支持（TODO，尚未在本机验证）。
 
 | 用户指定 | 主通道 | 备用 |
@@ -28,8 +29,9 @@ whenToUse: 用户要求对一个窗口/应用跑 UI 测试用例（含点击、�
 | 投屏 | **adb**（`scripts/uitest.ps1`） | computer-use 插件（坐标点击）→ 仍不行则停止并报告 |
 | Web | DSH 内置 browser lane（CDP） | 本地窗口 + 插件 |
 | 本地应用 | computer-use 插件（UIA 定位 / 前台点击 / PrintWindow 截图），已验证 | 坐标点击 → 仍不行则停止并报告 |
+| Electron / WebView2 | 能开 `--remote-debugging-port` → 当网页测（CDP）；否则按本地应用通道 | 本地通道 → 仍不行则停止并报告 |
 
-细节见 `references/channels.md`。
+细节见 `references/channels.md`；Electron 类应用的判定与实测数据见 `references/web-vs-electron.md`。
 
 **投屏通道的前置检查**：
 ```

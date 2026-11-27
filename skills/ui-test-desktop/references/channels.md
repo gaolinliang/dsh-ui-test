@@ -72,6 +72,16 @@ adb shell pm list packages | findstr dbs                     # 按关键字找�
 - 再次 `snapshot`/`accessibility_tree` 看目标元素是否出现/消失
 - 或 `screenshot` 视觉确认
 
+### Electron / WebView2 桌面应用（用 Web 技术写的本地应用）
+
+- 判据：`list_windows` 里 `className` 是 `Chrome_WidgetWin_1`（Electron）、或 WebView2 / Tauri 的宿主窗口
+- **能开调试端口就当网页测**：`electron.exe <appDir> --remote-debugging-port=<port> --user-data-dir=<临时目录>`，
+  渲染进程的 CDP 原语与网页完全一致（实测定位 0.7ms 级、页面像素截图、后台执行不抢焦点）
+- 原生外壳（菜单、标题栏、托盘、文件对话框、主进程 IPC）CDP 够不到，仍走本地通道
+- 开不了端口时按「本地应用」通道：UIA 定位 + 前台 SendInput + 窗口截图
+- **提权应用的坑**：跨完整性级别 UIA 只返回窗口骨架（实测 3 个节点），本地通道基本不可测
+- 数据、DPI 陷阱与判定树见 [`web-vs-electron.md`](web-vs-electron.md)
+
 ---
 
 ## C. 本地应用窗口 — computer-use 插件（UIA / 截图 / SendInput）
@@ -129,6 +139,8 @@ uitest.ps1 report -Dir <归档目录>
    │                                        └否─> 停止并报告
    ├─ Web  → browser lane 可用? ──是──> CDP
    │                             └否─> 询问用户是否改用本地窗口方案
+   ├─ Electron/WebView2 → 能开 --remote-debugging-port? ──是──> 当网页测（CDP，渲染进程）
+   │                                                    └否─> 本地通道（提权则报告不可用）
    └─ 本地 → 插件已装? ──是──> UIA（已验证；UWP 内容用 foreground 点击、先清僵尸窗口）
                         └否─> 提示安装插件；用户拒绝则停止
 ```

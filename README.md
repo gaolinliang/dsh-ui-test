@@ -102,6 +102,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
 | 投屏（Android / scrcpy） | ✅ 已端到端验证 | adb：定位、点击、输入、滑动、退出、截图 |
 | Web 网页 | ⚠️ 实验性（TODO） | 走 DSH 内置 browser lane（CDP） |
 | 本地应用 | ✅ 已端到端验证（2026-11-12） | 需安装 `dsh-computer-use-win`；UIA 定位 + 前台点击 + PrintWindow 截图留档；受 UIPI 限制 |
+| Electron / WebView2 桌面应用 | ✅ 已做对照实验（2026-11-27） | 能开 `--remote-debugging-port` 就当网页测（CDP）；否则按本地应用通道。见 [references/web-vs-electron.md](skills/ui-test-desktop/references/web-vs-electron.md) |
 
 ## 📂 目录结构
 
@@ -115,9 +116,11 @@ dsh-ui-test/
 │   └── ui-test-desktop/
 │       ├── SKILL.md                     # 技能主文档
 │       ├── references/
-│       │   └── channels.md              # 三条通道的做法与回退
+│       │   ├── channels.md              # 三条通道的做法与回退
+│       │   └── web-vs-electron.md       # Electron 与网页的输入方式对照（实测）
 │       └── scripts/
 │           └── uitest.ps1               # 原语封装（投屏 adb + 本地通道留档）
+├── experiments/                         # 对照实验脚本与产物（CDP / 本地通道）
 ├── LICENSE
 └── README.md
 ```
@@ -163,6 +166,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-link.ps1 -Mode
 | 本地窗口点击无反应 | UWP/Chromium 内容会忽略后台点击：改 `dispatch:'foreground'` 重试一次 |
 | 应用启动失败 / 激活卡住 | 先关掉同名僵尸窗口（UIA 为空或无响应），再重新启动 |
 | 非投屏通道报找不到 adb | `newrun` 要带 `-Channel 本地应用`（或 `Web`），默认值是投屏 |
+| Electron 应用 UIA 树为空 / 只有窗口骨架 | 应用没开 accessibility 或已提权：跨完整性级别读不到内容。改用 `--remote-debugging-port` 当网页测，或以普通权限重启 |
+| Electron 能测但点击总打偏 | DPI 缩放（如 125%/150%）：坐标必须用物理像素，脚本进程要声明 per-monitor DPI 感知 |
 | 输入串到上一个框 | 键盘顶起表单：输入后先收键盘，再用 TAB 切框 |
 | 应用被误关闭 | `BACK` 在键盘未弹出时会退出应用；先看 `state` 的 `imeShown` |
 

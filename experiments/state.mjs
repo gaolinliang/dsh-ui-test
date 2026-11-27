@@ -1,0 +1,11 @@
+﻿const port = 9224
+const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+const page = list.find(x => x.type === 'page')
+const ws = new WebSocket(page.webSocketDebuggerUrl)
+await new Promise(r => ws.addEventListener('open', r, { once: true }))
+let id = 0, pend = new Map()
+ws.addEventListener('message', e => { const m = JSON.parse(e.data); const p = pend.get(m.id); if (p) { pend.delete(m.id); p(m) } })
+const send = (method, params = {}) => new Promise(res => { const i = ++id; pend.set(i, m => res(m.result)); ws.send(JSON.stringify({ id: i, method, params })) })
+const r = await send('Runtime.evaluate', { expression: `({active: document.querySelector('.ant-tabs-tab-active')?.textContent.trim(), heading: document.body.innerText.replace(/\\s+/g,' ').slice(0,80)})`, returnByValue: true })
+console.log(JSON.stringify(r.result.value))
+ws.close()
